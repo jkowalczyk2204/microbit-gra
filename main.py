@@ -1,79 +1,69 @@
 import os
-import psycopg2
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+import json
+from datetime import datetime, timezone
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import firebase_admin
+from firebase_admin import credentials, firestore
 
-app = FastAPI()
+firebase_key_json = os.environ.get("FIREBASE_CREDENTIALS")
+if not firebase_key_json:
+    raise RuntimeError("Brak zmiennej środowiskowej FIREBASE_CREDENTIALS")
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+cred_dict = json.loads(firebase_key_json)
+cred = credentials.Certificate(cred_dict)
+firebase_admin.initialize_app(cred)
 
-def get_db():
-    return psycopg2.connect(DATABASE_URL)
+db = firestore.client()
 
-@app.on_event("startup")
-def startup():
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS scores (
-                    id SERIAL PRIMARY KEY,
-                    player_id TEXT NOT NULL,
-                    score INT NOT NULL,
-                    created_at TIMESTAMP DEFAULT NOW()
-                );
-            """)
+app = FastAPI(title="Microbit Gra API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class ScoreIn(BaseModel):
-    player_id: str
-    score: int
+    id: str
+    wynik: int
+
+@app.get("/")
+def health_check():
+    return {"status": "API działa poprawnie"}
 
 @app.post("/api/scores")
 def add_score(data: ScoreIn):
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute("INSERT INTO scores (player_id, score) VALUES (%s, %s)", (data.player_id, data.score))
-    return {"status": "ok"}
+    try:
+        doc_ref = db.collection("scores").document()
+        doc_ref.set({
+            "id": data.id,
+            "wynik": data.wynik,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        return {"status": "zapisano", "id": data.id, "wynik": data.wynik}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/leaderboard")
-def get_leaderboard(limit: int = 10):
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT player_id, score FROM scores ORDER BY score DESC LIMIT %s", (limit,))
-            rows = cur.fetchall()
-            return [{"player_id": r[0], "score": r[1]} for r in rows]
-
-@app.get("/", response_class=HTMLResponse)
-def index():
-    return """
-    <!DOCTYPE html>
-    <html lang="pl">
-    <head>
-      <meta charset="UTF-8">
-      <title>Ranking Gry</title>
-      <script src="https://cdn.tailwindcss.com"></script>
-    </head>
-    <body class="bg-slate-900 text-white flex flex-col items-center p-8">
-      <h1 class="text-3xl font-bold mb-6 text-emerald-400">Tabela Wyników na Żywo</h1>
-      <ol id="tabela" class="w-full max-w-md bg-slate-800 rounded-lg p-4 divide-y divide-slate-700"></ol>
-      <script>
-        async function odswiez() {
-          try {
-            const res = await fetch('/api/leaderboard');
-            const data = await res.json();
-            document.getElementById('tabela').innerHTML = data.map((item, i) => `
-              <li class="py-2 flex justify-between">
-                <span>${i + 1}. <b>${item.player_id}</b></span>
-                <span class="text-emerald-400 font-mono font-bold">${item.score} pkt</span>
-              </li>
-            `).join('');
-          } catch (e) {
-            console.error(e);
-          }
-        }
-        odswiez();
-        setInterval(odswiez, 3000);
-      </script>
-    </body>
-    </html>
-    """
+def get_leaderboard():
+    try:
+        docs = (
+            db.collection("scores")
+            .order_by("wynik", direction=firestore.Query.DESCENDING)
+            .limit(10)
+            .stream()
+        )
+        results = []
+        for doc in docs:
+            item = doc.to_dict()
+            results.append({
+                "id": item.get("id"),
+                "wynik": item.get("wynik"),
+                "created_at": item.get("created_at")
+            })
+        return results
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
