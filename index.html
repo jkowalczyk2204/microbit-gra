@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Micro:bit Gra – Ranking na żywo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center py-12 px-4">
+
+  <div class="max-w-xl w-full bg-slate-800 rounded-2xl shadow-xl p-6 border border-slate-700">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">Micro:bit Clicker</h1>
+        <p class="text-sm text-slate-400">Tabela wyników na żywo (TOP 10)</p>
+      </div>
+      <span id="status" class="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300">
+        Odświeżanie...
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-700 text-slate-400 text-sm">
+            <th class="py-3 px-4">#</th>
+            <th class="py-3 px-4">Gracz (ID)</th>
+            <th class="py-3 px-4 text-right">Wynik</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboard-body" class="divide-y divide-slate-700/50">
+          <tr>
+            <td colspan="3" class="py-6 text-center text-slate-400">Ładowanie wyników...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://microbit-ranking.onrender.com/api/leaderboard";
+
+    async function fetchLeaderboard() {
+      const statusEl = document.getElementById("status");
+      const tbody = document.getElementById("leaderboard-body");
+
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error("Błąd serwera");
+        const data = await res.json();
+
+        statusEl.textContent = "Na żywo";
+        statusEl.className = "text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300";
+
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400">Brak zapisanych wyników</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = data.map((item, index) => `
+          <tr class="hover:bg-slate-700/30 transition">
+            <td class="py-3 px-4 font-bold ${index === 0 ? 'text-yellow-400' : 'text-slate-300'}">${index + 1}</td>
+            <td class="py-3 px-4 font-medium">${item.id}</td>
+            <td class="py-3 px-4 text-right font-bold text-emerald-400">${item.wynik} pkt</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        statusEl.textContent = "Łączenie z API...";
+        statusEl.className = "text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-300";
+      }
+    }
+
+    fetchLeaderboard();
+    setInterval(fetchLeaderboard, 3000);
+  </script>
+</body>
+</html>
