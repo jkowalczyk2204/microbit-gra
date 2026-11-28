@@ -1,4 +1,4 @@
-# microbit-gra
+# 5-Sekundowy Wyścig (Arcade Challenge)
 
 Gra zręcznościowa na płytkę micro:bit z przesyłaniem wyników drogą radiową i tabelą wyników na żywo w internecie.
 
@@ -7,7 +7,7 @@ Gra zręcznościowa na płytkę micro:bit z przesyłaniem wyników drogą radiow
 ## Działanie
 
 1. **Micro:bit (gra)**  
-   Gracz przez 5 sekund klika przycisk A tak szybko, jak potrafi. Po zakończeniu gry płytka pokazuje wynik na ekranie LED i wysyła go drogą radiową (wbudowany moduł Radio na grupie 67) do bramy komunikacyjnej.
+   Gracz wybiera swój identyfikator (`Gracz1` – `Gracz6`) przyciskiem **B**, a następnie uruchamia rundę przyciskiem **A** i przez 5 sekund klika tak szybko, jak potrafi. Po zakończeniu gry płytka pokazuje wynik na ekranie LED i wysyła go drogą radiową (wbudowany moduł Radio na grupie 67) do bramy komunikacyjnej.
 
 2. **Micro:bit (brama) + Komputer**  
    Drugi micro:bit (brama podłączona przez USB do komputera PC) odbiera surowy tekst z radia i przekazuje go przez port szeregowy do skryptu w Pythonie. Skrypt rozdziela dane, pakuje je do formatu JSON i wysyła metodą HTTP POST pod wskazany adres API.
@@ -41,4 +41,5 @@ Baza przyjmuje nowe dokumenty z serwera, sortuje je malejąco według pola `wyni
   - `POST /api/scores` – przyjmuje ciało żądania w formacie:  
     `{ "id": "<wartość>", "wynik": "<wartość>" }`
   - `GET /api/leaderboard` – zwraca w formacie JSON listę 10 najlepszych graczy.
-- **Użyte technologie:** micro:bit (MicroPython, Radio), Python, FastAPI, Firebase (Cloud Firestore), Render, HTML, TailwindCSS, JavaScript, GitHub.
+- **Użyte technologie:** micro:bit (MicroPython, Radio), Python, FastAPI, Firebase (Cloud Firestore), Render, HTML, TailwindCSS, JavaScript, GitHub Pages.
+- **Uwaga dotycząca hostingu:** serwer API na platformie Render działa w darmowym planie i przechodzi w stan uśpienia po 15 minutach bezczynności (pierwsze wybudzenie trwa ok. 40–50 sekund).
